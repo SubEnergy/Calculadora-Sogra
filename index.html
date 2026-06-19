@@ -1,28 +1,386 @@
-<!doctype html>
-<html lang="en">
-  <head>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prisci-crômetro - O cronômetro da Priscila</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
     <script>
-      (function() {
-        try {
-          var originalFetch = window.fetch;
-          Object.defineProperty(window, "fetch", {
-            get: function() { return originalFetch; },
-            set: function(val) { originalFetch = val; },
-            configurable: true,
-            enumerable: true
-          });
-        } catch (e) {
-          console.warn("Fetch override failed:", e);
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        darkBg: '#020617',
+                        navyBlue: '#03091e',
+                        panelBg: '#0b1329',
+                        brandTeal: '#10b981',
+                        brandBlue: '#3b82f6',
+                    }
+                }
+            }
         }
-      })();
     </script>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>Prisci-crômetro</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
-</html>
 
+    <style>
+        body {
+            background-color: #03091e;
+            background-image: radial-gradient(circle at top, #0a173d 0%, #03091e 100%);
+            -webkit-tap-highlight-color: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+        .avatar-glow {
+            box-shadow: 0 0 25px rgba(59, 130, 246, 0.25), inset 0 0 15px rgba(59, 130, 246, 0.3);
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-100 flex flex-col justify-between items-center p-4 selection:bg-blue-500/30 selection:text-white overflow-x-hidden">
+
+    <header class="w-full max-w-md flex justify-between items-center mt-4 px-2">
+        <!-- Ícone decorativo (sem som) -->
+        <div class="w-10 h-10 rounded-full flex items-center justify-center bg-white/5 border border-white/10 opacity-40">
+            <i data-lucide="volume-x" class="w-5 h-5 text-slate-400"></i>
+        </div>
+        <!-- Badge Cronômetro -->
+        <div class="flex items-center gap-2 bg-white/5 border border-white/10 rounded-full py-1.5 px-3.5 text-[10px] tracking-widest font-semibold text-slate-400 uppercase">
+            <span class="relative flex h-2 w-2">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
+            </span>
+            CRONÔMETRO
+        </div>
+    </header>
+
+    <main class="w-full max-w-md flex flex-col items-center flex-grow justify-center py-6 gap-6">
+        <div class="text-center">
+            <h1 class="text-3xl font-extrabold tracking-tight text-white mb-1">Prisci-crômetro</h1>
+            <p class="text-slate-400 text-sm font-medium">O cronômetro da Priscila</p>
+        </div>
+
+        <!-- Container da Foto Redonda com Glow Azul -->
+        <div class="relative group cursor-pointer" onclick="triggerPhotoUpload()" title="Clique para trocar a foto">
+            <div class="w-44 h-44 rounded-full avatar-glow p-1 bg-gradient-to-tr from-blue-600/30 via-slate-800 to-blue-500/30 flex items-center justify-center relative z-10">
+                <div class="w-[166px] h-[166px] rounded-full overflow-hidden border-2 border-blue-500/50 relative bg-slate-900 flex items-center justify-center">
+                    <!-- Foto de Priscila (Hospedada no link direto fornecido) -->
+                    <img id="avatarImg" src="" alt="Priscila" class="w-full h-full object-cover hidden" onerror="handleImageError()">
+                    <!-- Placeholder fofinho caso ocorra erro no carregamento da imagem principal -->
+                    <div id="avatarPlaceholder" class="flex flex-col items-center text-center p-4">
+                        <i data-lucide="camera" class="w-8 h-8 text-blue-400/60 mb-1"></i>
+                        <span class="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Trocar Foto</span>
+                    </div>
+                </div>
+            </div>
+            <!-- Input de arquivo oculto para troca manual rápida caso deseje mudar futuramente -->
+            <input type="file" id="photoInput" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)">
+        </div>
+
+        <div class="text-center select-none py-2">
+            <div class="font-light text-white leading-none tracking-tight flex items-baseline justify-center">
+                <!-- Segundos sobem direto de forma contínua: 58, 59, 60, 61, 120... -->
+                <span id="secondsDisplay" class="text-8xl font-normal">0</span>
+                <span class="text-3xl text-slate-500/50 font-semibold px-1">.</span>
+                <span id="msDisplay" class="text-4xl text-slate-500/70 font-medium tracking-wide">000</span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 w-full px-2">
+            <!-- Botão Zerar -->
+            <button id="resetBtn" onclick="resetTimer()" class="flex flex-col items-center justify-center gap-2 bg-white/[0.03] border border-white/10 hover:bg-white/[0.07] active:scale-95 transition rounded-2xl py-4 text-slate-400 disabled:opacity-30 disabled:pointer-events-none" disabled>
+                <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+                <span class="text-[10px] font-bold tracking-widest uppercase">ZERAR</span>
+            </button>
+
+            <!-- Botão Marcar (Lap) -->
+            <button id="lapBtn" onclick="recordLap()" class="flex flex-col items-center justify-center gap-2 bg-white/[0.03] border border-white/10 hover:bg-white/[0.07] active:scale-95 transition rounded-2xl py-4 text-slate-400 disabled:opacity-30 disabled:pointer-events-none" disabled>
+                <i data-lucide="plus" class="w-5 h-5"></i>
+                <span class="text-[10px] font-bold tracking-widest uppercase">MARCAR</span>
+            </button>
+
+            <!-- Botão Iniciar / Pausar -->
+            <button id="startBtn" onclick="toggleTimer()" class="flex flex-col items-center justify-center gap-2 bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 active:scale-95 transition rounded-2xl py-4 text-emerald-400">
+                <i id="startIcon" data-lucide="play" class="w-5 h-5 fill-emerald-400/10"></i>
+                <span id="startText" class="text-[10px] font-bold tracking-widest uppercase">INICIAR</span>
+            </button>
+        </div>
+
+        <div class="w-full px-2">
+            <div class="bg-slate-950/40 border border-white/5 rounded-3xl p-4 flex flex-col h-56">
+                <!-- Cabeçalho do Painel -->
+                <div class="flex justify-between items-center pb-3 border-b border-white/5 mb-3">
+                    <div class="flex items-center gap-2">
+                        <span class="text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">Tempos Registrados</span>
+                        <span id="lapBadge" class="bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
+                    </div>
+                    <!-- Ações da Lista -->
+                    <div class="flex items-center gap-1">
+                        <button onclick="copyLaps()" class="p-1.5 hover:bg-white/5 rounded-lg text-slate-400 hover:text-slate-200 transition" title="Copiar Tempos">
+                            <i data-lucide="copy" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="shareLaps()" class="p-1.5 hover:bg-white/5 rounded-lg text-slate-400 hover:text-slate-200 transition" title="Compartilhar">
+                            <i data-lucide="share-2" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="clearLaps()" class="p-1.5 hover:bg-white/5 rounded-lg text-slate-400 hover:text-red-400 transition" title="Limpar Tudo">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Lista de Registros -->
+                <div id="lapsList" class="flex-grow overflow-y-auto custom-scrollbar space-y-2 pr-1">
+                    <div id="emptyState" class="h-full flex flex-col items-center justify-center text-slate-500 text-xs py-8">
+                        <i data-lucide="hourglass" class="w-8 h-8 opacity-30 mb-2"></i>
+                        Nenhum tempo registrado ainda.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="w-full text-center py-4 border-t border-white/5 mt-4">
+        <p class="text-[9px] tracking-[0.2em] font-extrabold text-slate-500 uppercase">Feito com carinho para a Sogra Priscila</p>
+    </footer>
+
+    <script>
+        // === LINK DIRETO DE HOSPEDAGEM DA FOTO DE PRISCILA ===
+        const URL_FOTO_PADRAO = "https://i.postimg.cc/8PvjBCGV/20230422-183705.jpg"; 
+
+        let startTime = 0;
+        let elapsedTime = 0;
+        let timerInterval = null;
+        let isRunning = false;
+        let laps = [];
+
+        const secondsDisplay = document.getElementById('secondsDisplay');
+        const msDisplay = document.getElementById('msDisplay');
+        const startBtn = document.getElementById('startBtn');
+        const startIcon = document.getElementById('startIcon');
+        const startText = document.getElementById('startText');
+        const resetBtn = document.getElementById('resetBtn');
+        const lapBtn = document.getElementById('lapBtn');
+        const lapsList = document.getElementById('lapsList');
+        const emptyState = document.getElementById('emptyState');
+        const lapBadge = document.getElementById('lapBadge');
+        const avatarImg = document.getElementById('avatarImg');
+        const avatarPlaceholder = document.getElementById('avatarPlaceholder');
+
+        lucide.createIcons();
+
+        // Carregar Foto da Priscila no início
+        window.onload = function() {
+            const savedPhoto = localStorage.getItem('sogra_photo');
+            if (savedPhoto) {
+                avatarImg.src = savedPhoto;
+                avatarImg.classList.remove('hidden');
+                avatarPlaceholder.classList.add('hidden');
+            } else if (URL_FOTO_PADRAO) {
+                avatarImg.src = URL_FOTO_PADRAO;
+                avatarImg.classList.remove('hidden');
+                avatarPlaceholder.classList.add('hidden');
+            }
+        }
+
+        function handleImageError() {
+            avatarImg.classList.add('hidden');
+            avatarPlaceholder.classList.remove('hidden');
+        }
+
+        // Atualização ultra precisa do Cronômetro (Contagem contínua linear em segundos)
+        function updateDisplay() {
+            const totalSeconds = elapsedTime / 1000;
+            const wholeSeconds = Math.floor(totalSeconds); // Sempre conta direto: 58, 59, 60, 61, 62...
+            const milliseconds = Math.floor(elapsedTime % 1000);
+            
+            secondsDisplay.textContent = wholeSeconds;
+            msDisplay.textContent = String(milliseconds).padStart(3, '0');
+        }
+
+        function runTimer() {
+            if (!isRunning) return;
+            const now = performance.now();
+            elapsedTime = now - startTime;
+            updateDisplay();
+            timerInterval = requestAnimationFrame(runTimer);
+        }
+
+        function toggleTimer() {
+            if (isRunning) {
+                isRunning = false;
+                cancelAnimationFrame(timerInterval);
+                
+                startBtn.classList.remove('bg-amber-500/10', 'border-amber-500/30', 'text-amber-400');
+                startBtn.classList.add('bg-emerald-500/10', 'border-emerald-500/30', 'text-emerald-400');
+                startIcon.setAttribute('data-lucide', 'play');
+                startIcon.classList.remove('fill-amber-400/10');
+                startIcon.classList.add('fill-emerald-400/10');
+                startText.textContent = 'RETOMAR';
+                
+                lapBtn.disabled = true;
+            } else {
+                isRunning = true;
+                startTime = performance.now() - elapsedTime;
+                runTimer();
+                
+                startBtn.classList.remove('bg-emerald-500/10', 'border-emerald-500/30', 'text-emerald-400');
+                startBtn.classList.add('bg-amber-500/10', 'border-amber-500/30', 'text-amber-400');
+                startIcon.setAttribute('data-lucide', 'pause');
+                startIcon.classList.remove('fill-emerald-400/10');
+                startIcon.classList.add('fill-amber-400/10');
+                startText.textContent = 'PAUSAR';
+                
+                resetBtn.disabled = false;
+                lapBtn.disabled = false;
+            }
+            lucide.createIcons();
+        }
+
+        function resetTimer() {
+            isRunning = false;
+            cancelAnimationFrame(timerInterval);
+            elapsedTime = 0;
+            updateDisplay();
+            
+            startBtn.classList.remove('bg-amber-500/10', 'border-amber-500/30', 'text-amber-400');
+            startBtn.classList.add('bg-emerald-500/10', 'border-emerald-500/30', 'text-emerald-400');
+            startIcon.setAttribute('data-lucide', 'play');
+            startIcon.classList.add('fill-emerald-400/10');
+            startText.textContent = 'INICIAR';
+            
+            resetBtn.disabled = true;
+            lapBtn.disabled = true;
+            lucide.createIcons();
+        }
+
+        function formatLapTime(ms) {
+            const secs = ms / 1000;
+            return secs.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' seg';
+        }
+
+        function recordLap() {
+            const now = new Date();
+            const timestamp = now.toLocaleTimeString('pt-BR', { hour12: false });
+            
+            const lap = {
+                id: laps.length + 1,
+                time: elapsedTime,
+                timestamp: timestamp
+            };
+            
+            laps.unshift(lap);
+            renderLaps();
+        }
+
+        function renderLaps() {
+            lapBadge.textContent = laps.length;
+            
+            if (laps.length === 0) {
+                emptyState.classList.remove('hidden');
+                const oldLaps = lapsList.querySelectorAll('.lap-item');
+                oldLaps.forEach(item => item.remove());
+                return;
+            }
+            
+            emptyState.classList.add('hidden');
+            lapsList.innerHTML = '';
+            laps.forEach(lap => {
+                const item = document.createElement('div');
+                item.className = 'lap-item flex justify-between items-center bg-white/[0.02] border border-white/5 hover:border-white/10 rounded-2xl py-3 px-4 transition';
+                item.innerHTML = `
+                    <div class="flex flex-col">
+                        <span class="text-xs font-bold text-slate-300">REGISTRO ${lap.id}</span>
+                        <span class="text-[10px] text-slate-500">${lap.timestamp}</span>
+                    </div>
+                    <div class="text-sm font-semibold text-blue-400">
+                        ${formatLapTime(lap.time)}
+                    </div>
+                `;
+                lapsList.appendChild(item);
+            });
+        }
+
+        function clearLaps() {
+            if (laps.length === 0) return;
+            laps = [];
+            renderLaps();
+        }
+
+        function copyLaps() {
+            if (laps.length === 0) return;
+            
+            let text = "⏱️ Prisci-crômetro - Tempos Registrados:\n";
+            laps.forEach(lap => {
+                text += `Registro ${lap.id} (${lap.timestamp}): ${formatLapTime(lap.time)}\n`;
+            });
+            
+            const tempInput = document.createElement("textarea");
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand("copy");
+            document.body.removeChild(tempInput);
+            
+            const originalText = lapBadge.textContent;
+            lapBadge.textContent = "COPIADO!";
+            setTimeout(() => {
+                lapBadge.textContent = originalText;
+            }, 1500);
+        }
+
+        function shareLaps() {
+            if (laps.length === 0) return;
+
+            let text = "⏱️ Meus tempos no Prisci-crômetro:\n";
+            laps.forEach(lap => {
+                text += `Reg ${lap.id}: ${formatLapTime(lap.time)}\n`;
+            });
+
+            if (navigator.share) {
+                navigator.share({
+                    title: 'Prisci-crômetro',
+                    text: text
+                }).catch(err => console.log(err));
+            } else {
+                copyLaps();
+            }
+        }
+
+        function triggerPhotoUpload() {
+            document.getElementById('photoInput').click();
+        }
+
+        function handlePhotoUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const base64Image = e.target.result;
+                    localStorage.setItem('sogra_photo', base64Image);
+                    avatarImg.src = base64Image;
+                    avatarImg.classList.remove('hidden');
+                    avatarPlaceholder.classList.add('hidden');
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+    </script>
+</body>
+</html>
