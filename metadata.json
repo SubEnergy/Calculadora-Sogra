@@ -1,0 +1,6 @@
+{
+  "name": "Prisci-crômetro",
+  "description": "O cronômetro de alta precisão da sogrinha Priscila.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
